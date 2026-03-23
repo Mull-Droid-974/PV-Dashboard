@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PV-Prognose Embrach</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #1a1d27;
+      --card2: #22263a;
+      --accent: #f5a623;
+      --accent2: #4fc3f7;
+      --text: #e8ecf0;
+      --muted: #7a8499;
+      --green: #4caf82;
+      --border: #2e3347;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      padding: 24px 20px 40px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .header-left h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.3px;
+    }
+    .header-left p {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .badge {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .badge span { color: var(--text); font-weight: 600; }
+    #last-updated { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+    #countdown { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+
+    /* ── System info strip ── */
+    .sys-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .sys-chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .sys-chip strong { color: var(--accent); font-size: 1rem; }
+
+    /* ── Combined overview (bar + card per column) ── */
+    .overview-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px 16px;
+      margin-bottom: 24px;
+      overflow-x: auto;
+    }
+    .overview-wrap h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 14px;
+    }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      min-width: 560px;
+    }
+    .overview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    /* bar section */
+    .bar-area {
+      height: 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 0 4px;
+      position: relative;
+    }
+    .bar-value {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-align: center;
+      margin-bottom: 4px;
+      white-space: nowrap;
+    }
+    .bar-fill {
+      width: 100%;
+      border-radius: 6px 6px 0 0;
+      min-height: 4px;
+      transition: height .5s cubic-bezier(.4,0,.2,1);
+    }
+    .bar-fill.is-today { background: var(--accent); }
+    .bar-fill.is-other { background: var(--accent2); }
+
+    /* y-axis baseline */
+    .bar-baseline {
+      width: 100%;
+      height: 2px;
+      background: var(--border);
+      border-radius: 1px;
+      margin-bottom: 8px;
+    }
+
+    /* card section */
+    .day-card {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 0 0 12px 12px;
+      padding: 12px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      transition: border-color .2s;
+      cursor: pointer;
+    }
+    .day-card:hover { border-color: var(--accent); }
+    .day-card.today {
+      border-color: var(--accent);
+      background: #211e10;
+    }
+    .day-name { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; text-align: center; }
+    .day-date { font-size: 0.68rem; color: var(--muted); text-align: center; }
+    .day-icon { font-size: 1.7rem; line-height: 1; }
+    .day-kwh { font-size: 1.3rem; font-weight: 700; color: var(--accent); text-align: center; }
+    .day-kwh span { font-size: 0.72rem; color: var(--muted); font-weight: 400; }
+    .day-temp { font-size: 0.68rem; color: var(--muted); text-align: center; }
+    .day-perc {
+      font-size: 0.66rem;
+      background: var(--card);
+      border-radius: 5px;
+      padding: 2px 6px;
+      color: var(--accent2);
+    }
+    .day-weather { font-size: 0.66rem; color: var(--muted); text-align: center; }
+    .day-rain { font-size: 0.66rem; color: var(--muted); text-align: center; }
+
+    /* ── Hourly chart card ── */
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 20px 16px;
+      margin-bottom: 24px;
+    }
+    .chart-card h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 16px;
+    }
+    .chart-wrap { position: relative; height: 280px; }
+
+    /* ── Hourly chart ── */
+    .hourly-section { margin-bottom: 24px; }
+    .day-selector {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .day-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 14px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .day-btn:hover, .day-btn.active {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 32px;
+    }
+    footer a { color: var(--accent2); text-decoration: none; }
+
+    /* ── Loading / Error ── */
+    #loading {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      min-height: 260px;
+      color: var(--muted);
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #error-msg {
+      display: none;
+      background: #2a1a1a;
+      border: 1px solid #7a3030;
+      color: #f08080;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Config panel ── */
+    details {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 22px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+      user-select: none;
+    }
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    label { font-size: 0.75rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    input[type=number] {
+      width: 100%;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    input[type=number]:focus { outline: none; border-color: var(--accent); }
+    .btn-recalc {
+      margin-top: 14px;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 20px;
+      color: #111;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .btn-recalc:hover { opacity: .85; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>&#9728; PV-Prognose Embrach</h1>
+    <p>7-Tage-Prognose · Dachanlage · Open-Meteo Wetterdaten</p>
+  </div>
+  <div style="text-align:right">
+    <div class="badge">&#128205; Embrach, ZH &nbsp;|&nbsp; 47.50°N 8.60°E</div>
+    <div id="last-updated"></div>
+    <div id="countdown"></div>
+  </div>
+</header>
+
+<!-- System info -->
+<div class="sys-strip" id="sys-strip">
+  <div class="sys-chip">Module <strong id="si-mod">24</strong></div>
+  <div class="sys-chip">Modulleistung <strong id="si-wp">300 W</strong></div>
+  <div class="sys-chip">Peak <strong id="si-kwp">7.2 kWp</strong></div>
+  <div class="sys-chip">Neigung <strong id="si-tilt">38°</strong></div>
+  <div class="sys-chip">Azimut <strong id="si-az">206°</strong> (SSW)</div>
+  <div class="sys-chip">Performance Ratio <strong id="si-pr">80%</strong></div>
+</div>
+
+<!-- Config -->
+<details id="config-panel">
+  <summary>&#9881; Anlagenparameter anpassen</summary>
+  <div class="config-grid">
+    <div><label>Anzahl Module</label><input type="number" id="cfg-modules" value="24" min="1" max="200"></div>
+    <div><label>Wp pro Modul</label><input type="number" id="cfg-wp" value="300" min="100" max="800"></div>
+    <div><label>Neigung (°)</label><input type="number" id="cfg-tilt" value="38" min="0" max="90"></div>
+    <div><label>Azimut (°, 0=N)</label><input type="number" id="cfg-azimuth" value="206" min="0" max="360"></div>
+    <div><label>Performance Ratio (%)</label><input type="number" id="cfg-pr" value="80" min="50" max="100"></div>
+    <div><label>Breitengrad</label><input type="number" id="cfg-lat" value="47.5035" step="0.001"></div>
+    <div><label>Längengrad</label><input type="number" id="cfg-lon" value="8.6034" step="0.001"></div>
+  </div>
+  <button class="btn-recalc" onclick="loadData()">&#8635; Neu laden</button>
+</details>
+
+<div id="error-msg"></div>
+<div id="loading"><div class="spinner"></div><div>Wetterdaten werden geladen…</div></div>
+
+<div id="content" style="display:none">
+
+  <!-- Combined: bar chart + day cards in one aligned grid -->
+  <div class="overview-wrap">
+    <h2>&#9889; Prognose-Tagesertrag (kWh)</h2>
+    <div class="overview-grid" id="overview-grid"></div>
+  </div>
+
+  <!-- Hourly chart -->
+  <div class="hourly-section">
+    <div class="chart-card">
+      <h2>&#9201; Stundenprofil</h2>
+      <div class="day-selector" id="day-selector"></div>
+      <div class="chart-wrap" style="height:240px"><canvas id="hourlyChart"></canvas></div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Wetterdaten: <a href="https://open-meteo.com" target="_blank">Open-Meteo API</a> (CC BY 4.0) &nbsp;|&nbsp;
+  Berechnung: GTI × Peakleistung × Performance Ratio &nbsp;|&nbsp;
+  Kein API-Key erforderlich
+</footer>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────────────────
+let cfg = {
+  modules: 24,
+  wp: 300,
+  tilt: 38,
+  azimuth: 206,
+  pr: 0.80,
+  lat: 47.5035,
+  lon: 8.6034,
+};
+
+// WMO weather code → emoji + label
+const WMO = {
+  0:  ['☀️','Klar'],
+  1:  ['🌤️','Meist klar'],
+  2:  ['⛅','Leicht bewölkt'],
+  3:  ['☁️','Bedeckt'],
+  45: ['🌫️','Nebel'],
+  48: ['🌫️','Reifnebel'],
+  51: ['🌦️','Leichter Niesel'],
+  53: ['🌦️','Niesel'],
+  55: ['🌧️','Starker Niesel'],
+  61: ['🌧️','Leichter Regen'],
+  63: ['🌧️','Regen'],
+  65: ['🌧️','Starker Regen'],
+  71: ['❄️','Leichter Schnee'],
+  73: ['❄️','Schneefall'],
+  75: ['❄️','Starker Schnee'],
+  77: ['🌨️','Schneegriesel'],
+  80: ['🌦️','Regenschauer'],
+  81: ['🌦️','Regenschauer'],
+  82: ['⛈️','Starke Schauer'],
+  85: ['🌨️','Schneeschauer'],
+  86: ['🌨️','Starke Schneeschauer'],
+  95: ['⛈️','Gewitter'],
+  96: ['⛈️','Gewitter + Hagel'],
+  99: ['⛈️','Gewitter + Hagel'],
+};
+function wmo(code) {
+  return WMO[code] || ['🌡️', 'Unbekannt'];
+}
+
+// Day names
+const DAYS = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
+let hourlyChartInstance = null;
+let hourlyData = [];  // array of 7 × {hours, power}
+let globalMaxPower = 0;
+
+// ── Main load ────────────────────────────────────────────────────────────────
+async function loadData() {
+  // read config from inputs
+  cfg.modules  = +document.getElementById('cfg-modules').value;
+  cfg.wp       = +document.getElementById('cfg-wp').value;
+  cfg.tilt     = +document.getElementById('cfg-tilt').value;
+  cfg.azimuth  = +document.getElementById('cfg-azimuth').value;
+  cfg.pr       = +document.getElementById('cfg-pr').value / 100;
+  cfg.lat      = +document.getElementById('cfg-lat').value;
+  cfg.lon      = +document.getElementById('cfg-lon').value;
+
+  const peakW = cfg.modules * cfg.wp;
+  const peakKw = peakW / 1000;
+
+  // Update sys strip
+  document.getElementById('si-mod').textContent  = cfg.modules;
+  document.getElementById('si-wp').textContent   = cfg.wp + ' W';
+  document.getElementById('si-kwp').textContent  = peakKw.toFixed(1) + ' kWp';
+  document.getElementById('si-tilt').textContent = cfg.tilt + '°';
+  document.getElementById('si-az').textContent   = cfg.azimuth + '°';
+  document.getElementById('si-pr').textContent   = (cfg.pr * 100).toFixed(0) + '%';
+
+  // Convert azimuth: geographic (0=N) → Open-Meteo (0=S, +W, -E)
+  let omAz = cfg.azimuth - 180;
+  if (omAz > 180) omAz -= 360;
+  if (omAz < -180) omAz += 360;
+
+  document.getElementById('loading').style.display = 'flex';
+  document.getElementById('content').style.display = 'none';
+  document.getElementById('error-msg').style.display = 'none';
+
+  const url = `https://api.open-meteo.com/v1/forecast`
+    + `?latitude=${cfg.lat}&longitude=${cfg.lon}`
+    + `&hourly=global_tilted_irradiance,temperature_2m,precipitation`
+    + `&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset`
+    + `&tilt=${cfg.tilt}&azimuth=${omAz}`
+    + `&forecast_days=7`
+    + `&timezone=Europe%2FZurich`;
+
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    renderDashboard(data, peakKw);
+    startAutoRefresh();
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    const err = document.getElementById('error-msg');
+    err.textContent = '⚠️ Fehler beim Laden der Wetterdaten: ' + e.message;
+    err.style.display = 'block';
+  }
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function renderDashboard(data, peakKw) {
+  const { hourly, daily } = data;
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Aggregate hourly GTI → daily kWh
+  const dailyKwh = [];
+  hourlyData = [];
+
+  for (let d = 0; d < 7; d++) {
+    const start = d * 24;
+    let sum = 0;
+    const hours = [], power = [];
+    for (let h = 0; h < 24; h++) {
+      const idx = start + h;
+      const gti = hourly.global_tilted_irradiance[idx] || 0;
+      const p = Math.max(0, (gti / 1000) * peakKw * cfg.pr); // kW
+      sum += p; // kWh (1-hour steps)
+      hours.push(h);
+      power.push(+p.toFixed(3));
+    }
+    dailyKwh.push(+sum.toFixed(2));
+    hourlyData.push({ hours, power, date: daily.time[d] });
+  }
+
+  const maxKwh = Math.max(...dailyKwh);
+  globalMaxPower = Math.max(...hourlyData.flatMap(d => d.power));
+
+  // ── Combined overview grid (bar + card per column) ─────────────────────
+  const grid = document.getElementById('overview-grid');
+  grid.innerHTML = '';
+  const BAR_HEIGHT = 160; // px available for bars
+
+  for (let d = 0; d < 7; d++) {
+    const dt = new Date(daily.time[d] + 'T12:00:00');
+    const [icon, weatherLabel] = wmo(daily.weathercode[d]);
+    const pct = maxKwh > 0 ? ((dailyKwh[d] / maxKwh) * 100).toFixed(0) : 0;
+    const barPx = maxKwh > 0 ? Math.max(4, Math.round((dailyKwh[d] / maxKwh) * BAR_HEIGHT)) : 4;
+    const isToday = daily.time[d] === today;
+
+    const col = document.createElement('div');
+    col.className = 'overview-col';
+    col.innerHTML = `
+      <div class="bar-area">
+        <div class="bar-value">${dailyKwh[d].toFixed(1)} kWh</div>
+        <div class="bar-fill ${isToday ? 'is-today' : 'is-other'}" style="height:${barPx}px"></div>
+      </div>
+      <div class="bar-baseline"></div>
+      <div class="day-card${isToday ? ' today' : ''}">
+        <div class="day-name">${DAYS[dt.getDay()]}${isToday ? '<br><span style="color:var(--accent);font-size:.6rem">Heute</span>' : ''}</div>
+        <div class="day-date">${dt.getDate()}. ${MONTHS[dt.getMonth()]}</div>
+        <div class="day-icon">${icon}</div>
+        <div class="day-kwh">${dailyKwh[d].toFixed(1)}<span> kWh</span></div>
+        <div class="day-temp">&#127777; ${daily.temperature_2m_max[d].toFixed(0)}° / ${daily.temperature_2m_min[d].toFixed(0)}°</div>
+        <div class="day-perc">${pct}% von Best</div>
+        <div class="day-weather">${weatherLabel}</div>
+        <div class="day-rain">&#127783; ${(daily.precipitation_sum[d]||0).toFixed(1)} mm</div>
+      </div>
+    `;
+    col.querySelector('.day-card').onclick = () => {
+      renderHourly(d);
+      document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('active', i === d));
+    };
+    grid.appendChild(col);
+  }
+
+  // ── Day selector buttons ──────────────────────────────────────────────────
+  const sel = document.getElementById('day-selector');
+  sel.innerHTML = '';
+  for (let d = 0; d < 7; d++) {
+    const dt = new Date(daily.time[d] + 'T12:00:00');
+    const btn = document.createElement('button');
+    btn.className = 'day-btn' + (d === 0 ? ' active' : '');
+    btn.textContent = DAYS[dt.getDay()] + ' ' + dt.getDate() + '.';
+    btn.onclick = () => { renderHourly(d); sel.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active'); };
+    sel.appendChild(btn);
+  }
+
+  // ── Hourly chart for day 0 ────────────────────────────────────────────────
+  renderHourly(0);
+
+  // ── Show content ─────────────────────────────────────────────────────────
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('content').style.display = 'block';
+
+  const now = new Date();
+  document.getElementById('last-updated').textContent =
+    `Aktualisiert: ${now.toLocaleTimeString('de-CH')}`;
+}
+
+function renderHourly(dayIdx) {
+  const { hours, power, date } = hourlyData[dayIdx];
+  const dt = new Date(date + 'T12:00:00');
+  const labels = hours.map(h => h.toString().padStart(2, '0') + ':00');
+
+  if (hourlyChartInstance) hourlyChartInstance.destroy();
+  hourlyChartInstance = new Chart(document.getElementById('hourlyChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Leistung kW',
+        data: power,
+        fill: true,
+        tension: 0.4,
+        borderColor: '#f5a623',
+        backgroundColor: 'rgba(245,166,35,0.15)',
+        pointRadius: 2,
+        pointHoverRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        title: {
+          display: true,
+          text: `${DAYS[dt.getDay()]}, ${dt.getDate()}. ${MONTHS[dt.getMonth()]} ${dt.getFullYear()}`,
+          color: '#7a8499', font: { size: 12 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.y.toFixed(2)} kW`,
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: '#2e3347' }, ticks: { color: '#7a8499', maxTicksLimit: 12 } },
+        y: {
+          grid: { color: '#2e3347' }, ticks: { color: '#7a8499' },
+          title: { display: true, text: 'kW', color: '#7a8499' },
+          beginAtZero: true,
+          max: Math.ceil(globalMaxPower * 10) / 10,
+        }
+      }
+    }
+  });
+}
+
+// ── Auto-refresh ─────────────────────────────────────────────────────────────
+const REFRESH_INTERVAL = 30 * 60; // seconds
+let secondsLeft = REFRESH_INTERVAL;
+let countdownTimer = null;
+let refreshTimer = null;
+
+function startAutoRefresh() {
+  // clear any existing timers
+  clearInterval(countdownTimer);
+  clearTimeout(refreshTimer);
+
+  secondsLeft = REFRESH_INTERVAL;
+
+  countdownTimer = setInterval(() => {
+    secondsLeft--;
+    const m = Math.floor(secondsLeft / 60);
+    const s = String(secondsLeft % 60).padStart(2, '0');
+    document.getElementById('countdown').textContent = `Nächste Aktualisierung in ${m}:${s}`;
+    if (secondsLeft <= 0) {
+      clearInterval(countdownTimer);
+    }
+  }, 1000);
+
+  refreshTimer = setTimeout(() => {
+    loadData();
+  }, REFRESH_INTERVAL * 1000);
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+loadData();
+</script>
+</body>
+</html>
