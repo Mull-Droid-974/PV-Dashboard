@@ -1,0 +1,6 @@
+# Füge hier deine ISINs ein (eine pro Zeile)
+# Zeilen die mit # beginnen werden ignoriert
+LU0011850392
+LU0048578792
+CH0012221716
+IE00B4L5Y983
